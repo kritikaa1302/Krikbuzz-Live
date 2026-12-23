@@ -113,7 +113,7 @@ export async function simulateOneBall(): Promise<BallPayload> {
     runs: record.runs,
     batterRuns: record.batterRuns,
     extras: record.extras,
-    extraType: record.extraType,
+    extraType: record.extraType ?? null,
     legalDelivery: record.legalDelivery,
     wicket: record.wicket,
     batsman: record.batsman,
