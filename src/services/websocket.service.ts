@@ -149,3 +149,14 @@ function toBallPayload(ball: any): BallPayload {
 export function getConnectedClientCount(matchId?: string): number {
   return [...clients].filter(c => !matchId || c.matchId === matchId).length;
 }
+export function broadcastEvent(matchId: string, message: unknown) {
+  for (const client of clients) {
+    if (
+      client.matchId === matchId &&
+      !client.catchingUp &&
+      client.socket.readyState === WebSocket.OPEN
+    ) {
+      client.socket.send(JSON.stringify(message));
+    }
+  }
+}
