@@ -17,7 +17,8 @@ const ballSchema = new Schema({
   totalRuns: { type: Number, required: true },
   totalWickets: { type: Number, required: true },
   legalBalls: { type: Number, required: true },
-  runRate: { type: Number, required: true }
+  runRate: { type: Number, required: true },
+  commentary: { type: String, default: null }
 }, { timestamps: true });
 
 ballSchema.index({ matchId: 1, seq: 1 }, { unique: true });

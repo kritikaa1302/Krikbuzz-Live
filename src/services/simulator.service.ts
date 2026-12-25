@@ -213,35 +213,34 @@ export async function simulateOneBall(): Promise<BallPayload> {
   // Broadcast ball immediately without waiting for AI.
   broadcastBall(payload);
 
-  // Generate AI commentary asynchronously.
-  void generateCommentary({
-    runs: payload.runs,
-    batterRuns: payload.batterRuns,
-    extras: payload.extras,
-    extraType: payload.extraType,
-    wicket: payload.wicket,
-    over: payload.over,
-    ball: payload.ball,
-    batsman: payload.batsman,
-    bowler: payload.bowler
-  })
-    .then(async commentary => {
-      await Ball.updateOne(
-        { matchId: MATCH_ID, seq: payload.seq },
-        { $set: { commentary } }
-      );
-
-      console.log("AI commentary generated:", commentary);
-
-      broadcastEvent(MATCH_ID, {
-        type: "commentary",
-        seq: payload.seq,
-        commentary
-      });
+  // Generate commentary on every fourth delivery to respect provider RPM limits.
+  if (payload.seq % 4 === 0) {
+    void generateCommentary({
+      runs: payload.runs,
+      batterRuns: payload.batterRuns,
+      extras: payload.extras,
+      extraType: payload.extraType,
+      wicket: payload.wicket,
+      over: payload.over,
+      ball: payload.ball,
+      batsman: payload.batsman,
+      bowler: payload.bowler
     })
-    .catch(error => {
-      console.error("AI commentary failed:", error);
-    });
+      .then(async commentary => {
+        await Ball.updateOne(
+          { matchId: MATCH_ID, seq: payload.seq },
+          { $set: { commentary } }
+        );
+
+        console.log("AI commentary generated:", commentary);
+        broadcastEvent(MATCH_ID, {
+          type: "commentary",
+          seq: payload.seq,
+          commentary
+        });
+      })
+      .catch(error => console.error("AI commentary failed:", error));
+  }
 
   // Score prediction after the sixth legal delivery.
   if (

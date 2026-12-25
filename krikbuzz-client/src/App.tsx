@@ -78,15 +78,19 @@ function App() {
       socket.onmessage = (event) => {
         try {
           const payload = JSON.parse(event.data);
-          if (payload.type === 'ball' || payload.seq) {
+          if (payload.type === 'commentary') {
+            setBalls(prev => prev.map(b => b.seq === payload.seq ? { ...b, commentary: payload.commentary } : b));
+          } else if (payload.type === 'ball') {
             setBalls(prev => {
               if (prev.some(b => b.seq === payload.seq)) return prev;
               return [...prev, payload].slice(-500);
             });
-          } else if (payload.type === 'commentary') {
-            setBalls(prev => prev.map(b => b.seq === payload.seq ? { ...b, commentary: payload.commentary } : b));
           } else if (payload.type === 'chat' && payload.message) {
-            setMessages(prev => [...prev, payload.message].slice(-100));
+            setMessages(prev => {
+              const id = payload.message.id || payload.message._id;
+              if (id && prev.some(m => (m.id || m._id) === id)) return prev;
+              return [...prev, payload.message].slice(-100);
+            });
           }
         } catch { /* Ignore malformed socket messages. */ }
       };
@@ -120,7 +124,7 @@ function App() {
     try {
       const { data } = await api.post(`/api/matches/${MATCH_ID}/chat`, { text: chatText.trim() });
       const saved = data.data || data.messageData;
-      if (saved && typeof saved === 'object') setMessages(prev => [...prev, saved]);
+      if (saved && typeof saved === 'object') setMessages(prev => { const id = saved.id || saved._id; if (id && prev.some(m => (m.id || m._id) === id)) return prev; return [...prev, saved].slice(-100); });
       else await loadChat();
       setChatText(''); setNotice('Message sent.');
     } catch (error) { setNotice(getErrorMessage(error)); }
@@ -142,9 +146,9 @@ function App() {
     if (!token) { setShowAuth(true); setPredictionInfo('Sign in to submit a prediction.'); return; }
     if (!latest) { setPredictionInfo('Waiting for match data.'); return; }
     setPredictionBusy(true); setPredictionInfo('');
-    const targetOver = latest.over + (latest.ball >= 6 ? 1 : 0);
+    const targetOver = latest.over + 1;
     try {
-      await api.post(`/api/matches/${MATCH_ID}/predictions`, { innings: latest.innings, over: targetOver, runsBucket: predictionBucket });
+      await api.post(`/api/matches/${MATCH_ID}/predictions`, { innings: latest.innings, over: targetOver, bucket: predictionBucket });
       setPredictionInfo(`Prediction submitted for over ${targetOver + 1}.`);
       await loadLeaderboard();
     } catch (error) { setPredictionInfo(getErrorMessage(error)); }

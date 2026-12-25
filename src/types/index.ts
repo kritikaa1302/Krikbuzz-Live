@@ -33,5 +33,6 @@ export interface BallPayload {
   legalBalls: number;
   overs: string;
   runRate: number;
+  commentary?: string | null;
   createdAt: string;
 }

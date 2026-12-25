@@ -9,6 +9,7 @@ interface ClientState {
   matchId: string;
   catchingUp: boolean;
   buffer: BallPayload[];
+  eventBuffer: unknown[];
   lastSentSeq: number;
 }
 
@@ -75,6 +76,7 @@ export function attachWebSocketServer(server: HttpServer) {
       matchId,
       catchingUp: true,
       buffer: [],
+      eventBuffer: [],
       lastSentSeq: since
     };
     clients.add(state);
@@ -108,6 +110,8 @@ export function attachWebSocketServer(server: HttpServer) {
         }
       }
       state.buffer = [];
+      for (const message of state.eventBuffer) send(state, message);
+      state.eventBuffer = [];
       state.catchingUp = false;
     } catch (error) {
       console.error("WebSocket replay failed:", error);
@@ -142,6 +146,7 @@ function toBallPayload(ball: any): BallPayload {
     legalBalls,
     overs,
     runRate: Number(ball.runRate ?? 0),
+    commentary: ball.commentary ?? null,
     createdAt: new Date(ball.createdAt).toISOString()
   };
 }
@@ -151,12 +156,11 @@ export function getConnectedClientCount(matchId?: string): number {
 }
 export function broadcastEvent(matchId: string, message: unknown) {
   for (const client of clients) {
-    if (
-      client.matchId === matchId &&
-      !client.catchingUp &&
-      client.socket.readyState === WebSocket.OPEN
-    ) {
-      client.socket.send(JSON.stringify(message));
+    if (client.matchId !== matchId || client.socket.readyState !== WebSocket.OPEN) continue;
+    if (client.catchingUp) {
+      client.eventBuffer.push(message);
+      continue;
     }
+    send(client, message);
   }
 }
